@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AHP Decision Maker</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', Arial, sans-serif;
+        }
+        body {
+            background-color: #FFFFFF;
+            color: #1F2937;
+            line-height: 1.6;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            width: 100%;
+        }
+        h1 {
+            color: #1E3A8A;
+            text-align: center;
+            margin-bottom: 20px;
+            font-size: 1.8em;
+            font-weight: 600;
+        }
+        .step {
+            display: none;
+            background: #F3F4F6;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: opacity 0.3s ease;
+        }
+        .step.active {
+            display: block;
+            opacity: 1;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #1F2937;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 15px;
+            border: 1px solid #D1D5DB;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #1E3A8A;
+            box-shadow: 0 0 5px rgba(30, 58, 138, 0.3);
+        }
+        button {
+            padding: 10px 20px;
+            background-color: #1E3A8A;
+            color: #FFFFFF;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background-color 0.3s ease;
+        }
+        button:hover {
+            background-color: #1D4ED8;
+        }
+        button:disabled {
+            background-color: #9CA3AF;
+            cursor: not-allowed;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        th, td {
+            border: 1px solid #D1D5DB;
+            padding: 10px;
+            text-align: center;
+            background: #FFFFFF;
+        }
+        th {
+            background-color: #1E3A8A;
+            color: #FFFFFF;
+        }
+        .error {
+            color: #DC2626;
+            margin-top: 10px;
+            text-align: center;
+        }
+        canvas {
+            width: 400px;
+            height: 400px;
+            max-width: 100%;
+            max-height: 100%;
+            margin-top: 20px;
+        }
+        #recommendation {
+            margin-top: 20px;
+            font-weight: 600;
+            color: #1E3A8A;
+            text-align: center;
+        }
+        .summary-layout {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+        }
+        .left-column {
+            flex: 2;
+        }
+        .right-column {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .toggle-button {
+            background-color: #1E3A8A;
+            color: #FFFFFF;
+            border: none;
+            padding: 10px;
+            margin: 5px 0;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+        .toggle-button:hover {
+            background-color: #1D4ED8;
+        }
+        .hidden-content {
+            display: none;
+            margin-top: 10px;
+        }
+        @media (max-width: 480px) {
+            h1 {
+                font-size: 1.5em;
+            }
+            .step {
+                padding: 15px;
+            }
+            input, button {
+                font-size: 0.9em;
+            }
+            .summary-layout {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div id="program_first" class="step active">
+            <h1>Program Pertama: Masukkan Nama Studi Kasus</h1>
+            <form id="form_first">
+                <label for="case_name">Nama Studi Kasus:</label>
+                <input type="text" id="case_name" name="case_name" required>
+                <input type="hidden" name="step" value="program_first">
+                <button type="submit">Lanjut</button>
+            </form>
+        </div>
+        <div id="program_alternatives" class="step">
+            <h1>Program Alternatif: Masukkan Jumlah dan Nama Alternatif</h1>
+            <form id="form_alternatives">
+                <label for="num_alternatives">Jumlah Alternatif:</label>
+                <input type="number" id="num_alternatives" name="num_alternatives" min="2" required>
+                <div id="alternative_names"></div>
+                <input type="hidden" name="step" value="program_alternatives">
+                <button type="submit" id="submit_alternatives" disabled>Lanjut</button>
+            </form>
+        </div>
+        <div id="program_second" class="step">
+            <h1>Program Kedua: Masukkan Jumlah Kriteria</h1>
+            <form id="form_second">
+                <label for="matrix_size">Ukuran Matriks Pairwise (n x n, jumlah kriteria):</label>
+                <input type="number" id="matrix_size" name="matrix_size" min="2" required>
+                <input type="hidden" name="step" value="program_second">
+                <button type="submit">Lanjut</button>
+            </form>
+        </div>
+        <div id="input_criteria" class="step">
+            <h1>Input Nama Kriteria dan Bobot</h1>
+            <form id="form_criteria">
+                <div id="criteria_names"></div>
+                <input type="hidden" name="step" value="input_criteria">
+                <input type="hidden" id="hidden_matrix_size" name="matrix_size">
+                <button type="submit" id="submit_criteria" disabled>Lanjut</button>
+            </form>
+        </div>
+        <div id="input_pairwise" class="step">
+            <h1>Input Nilai untuk Matriks Pairwise Comparison (Kriteria)</h1>
+            <p style="margin-bottom: 10px;">Masukkan nilai di atas diagonal (nilai di bawah diagonal akan otomatis diisi sebagai reciprocal). Nilai harus positif.</p>
+            <form id="form_pairwise">
+                <table id="pairwise_table"></table>
+                <input type="hidden" name="step" value="input_pairwise">
+                <button type="submit">Lanjut</button>
+            </form>
+        </div>
+        <div id="input_alternative_values" class="step">
+            <h1>Input Nilai untuk Alternatif</h1>
+            <p style="margin-bottom: 10px;">Masukkan nilai untuk setiap alternatif terhadap setiap kriteria. Nilai harus positif.</p>
+            <form id="form_alternative_values">
+                <div id="alternative_value_inputs"></div>
+                <input type="hidden" name="step" value="input_alternative_values">
+                <button type="submit">Lanjut</button>
+            </form>
+        </div>
+        <div id="summary" class="step">
+            <h1>Summary</h1>
+            <p>Nama Studi Kasus: <span id="summary_case_name"></span></p>
+            <div class="summary-layout">
+                <div class="left-column">
+                    <button class="toggle-button" onclick="toggleContent('matriks-pairwise')">Matriks Pairwise (Kriteria)</button>
+                    <div id="matriks-pairwise" class="hidden-content">
+                        <table id="summary_pairwise"></table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('eigenvector')">Eigenvector (Bobot Kriteria AHP)</button>
+                    <div id="eigenvector" class="hidden-content">
+                        <table id="summary_eigenvector"></table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('wsv')">Weighted Sum Vector (WSV)</button>
+                    <div id="wsv" class="hidden-content">
+                        <table id="summary_wsv"></table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('consistency-vector')">Vector Konsistensi</button>
+                    <div id="consistency-vector" class="hidden-content">
+                        <table id="summary_consistency_vector"></table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('konsistensi')">Konsistensi</button>
+                    <div id="konsistensi" class="hidden-content">
+                        <p>Lambda Max: <span id="lambda_max"></span></p>
+                        <p>Consistency Index (CI): <span id="ci"></span></p>
+                        <p>Consistency Ratio (CR): <span id="cr"></span> (CR < 0.1 indicates consistent matrix)</p>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('nilai-alternatif')">Nilai Alternatif</button>
+                    <div id="nilai-alternatif" class="hidden-content">
+                        <table id="summary_alternative_values"></table>
+                    </div>
+
+                    <h2>Peringkat Alternatif:</h2>
+                    <button class="toggle-button" onclick="toggleContent('saw')">SAW</button>
+                    <div id="saw" class="hidden-content">
+                        <table id="ranking_table_saw">
+                            <tr>
+                                <th>Peringkat</th>
+                                <th>Alternatif</th>
+                                <th>Skor Akhir</th>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('wp')">WP</button>
+                    <div id="wp" class="hidden-content">
+                        <table id="ranking_table_wp">
+                            <tr>
+                                <th>Peringkat</th>
+                                <th>Alternatif</th>
+                                <th>Skor Akhir</th>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('ahp')">AHP</button>
+                    <div id="ahp" class="hidden-content">
+                        <table id="ranking_table_ahp">
+                            <tr>
+                                <th>Peringkat</th>
+                                <th>Alternatif</th>
+                                <th>Skor Akhir</th>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('ahp-saw')">AHP + SAW</button>
+                    <div id="ahp-saw" class="hidden-content">
+                        <table id="ranking_table_ahp_saw">
+                            <tr>
+                                <th>Peringkat</th>
+                                <th>Alternatif</th>
+                                <th>Skor Akhir</th>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('ahp-wp')">AHP + WP</button>
+                    <div id="ahp-wp" class="hidden-content">
+                        <table id="ranking_table_ahp_wp">
+                            <tr>
+                                <th>Peringkat</th>
+                                <th>Alternatif</th>
+                                <th>Skor Akhir</th>
+                            </tr>
+                        </table>
+                    </div>
+
+                    <button class="toggle-button" onclick="toggleContent('ranking-akumulasi')">Ranking Akumulasi</button>
+                    <div id="ranking-akumulasi" class="hidden-content">
+                        <table id="ranking_table_cumulative">
+                            <tr>
+                                <th>Peringkat</th>
+                                <th>Alternatif</th>
+                                <th>Jumlah Rank</th>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                <div class="right-column">
+                    <h3>Radar Chart Perbandingan Skor</h3>
+                    <canvas id="radarChart"></canvas>
+                </div>
+            </div>
+            <p id="recommendation"></p>
+        </div>
+    </div>
+    <script>
+        let alternativeNames = [];
+        let criteriaNames = [];
+
+        function toggleContent(id) {
+            const content = document.getElementById(id);
+            if (content.style.display === 'block') {
+                content.style.display = 'none';
+            } else {
+                content.style.display = 'block';
+            }
+        }
+
+        function showStep(stepId) {
+            document.querySelectorAll('.step').forEach(step => {
+                step.classList.remove('active');
+                step.style.opacity = '0';
+            });
+            const activeStep = document.getElementById(stepId);
+            activeStep.classList.add('active');
+            setTimeout(() => activeStep.style.opacity = '1', 50);
+        }
+
+        function generateAlternativeInputs(num) {
+            const container = document.getElementById('alternative_names');
+            container.innerHTML = '';
+            if (num >= 2) {
+                for (let i = 0; i < num; i++) {
+                    const label = document.createElement('label');
+                    label.textContent = `Nama Alternatif ${i + 1}:`;
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.name = `alt_name_${i}`;
+                    input.required = true;
+                    input.addEventListener('input', checkAlternativeInputs);
+                    container.appendChild(label);
+                    container.appendChild(input);
+                    container.appendChild(document.createElement('br'));
+                }
+                checkAlternativeInputs();
+            } else {
+                container.innerHTML = '<p class="error">Jumlah alternatif harus minimal 2.</p>';
+                document.getElementById('submit_alternatives').disabled = true;
+            }
+        }
+
+        function checkAlternativeInputs() {
+            const inputs = document.querySelectorAll('#alternative_names input');
+            const allFilled = Array.from(inputs).every(input => input.value.trim() !== '');
+            document.getElementById('submit_alternatives').disabled = !allFilled;
+        }
+
+        function generateCriteriaInputs(size) {
+            const container = document.getElementById('criteria_names');
+            container.innerHTML = '';
+            if (size >= 2) {
+                for (let i = 0; i < size; i++) {
+                    const label = document.createElement('label');
+                    label.textContent = `Nama Kriteria ${i + 1}:`;
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.name = `criteria_name_${i}`;
+                    input.required = true;
+                    input.addEventListener('input', checkCriteriaInputs);
+                    container.appendChild(label);
+                    container.appendChild(input);
+                    const typeLabel = document.createElement('label');
+                    typeLabel.textContent = `Tipe Kriteria ${i + 1} (Benefit/Cost):`;
+                    const select = document.createElement('select');
+                    select.name = `criteria_type_${i}`;
+                    const benefitOption = document.createElement('option');
+                    benefitOption.value = 'benefit';
+                    benefitOption.textContent = 'Benefit';
+                    const costOption = document.createElement('option');
+                    costOption.value = 'cost';
+                    costOption.textContent = 'Cost';
+                    select.appendChild(benefitOption);
+                    select.appendChild(costOption);
+                    container.appendChild(typeLabel);
+                    container.appendChild(select);
+                    const weightLabel = document.createElement('label');
+                    weightLabel.textContent = `Bobot Kriteria ${i + 1}:`;
+                    const weightInput = document.createElement('input');
+                    weightInput.type = 'number';
+                    weightInput.name = `criteria_weight_${i}`;
+                    weightInput.step = '0.01';
+                    weightInput.min = '0.01';
+                    weightInput.required = true;
+                    weightInput.addEventListener('input', checkCriteriaInputs);
+                    container.appendChild(weightLabel);
+                    container.appendChild(weightInput);
+                    container.appendChild(document.createElement('br'));
+                }
+                checkCriteriaInputs();
+            } else {
+                container.innerHTML = '<p class="error">Jumlah kriteria harus minimal 2.</p>';
+                document.getElementById('submit_criteria').disabled = true;
+            }
+        }
+
+        function checkCriteriaInputs() {
+            const inputs = document.querySelectorAll('#criteria_names input');
+            const allFilled = Array.from(inputs).every(input => input.value.trim() !== '');
+            document.getElementById('submit_criteria').disabled = !allFilled;
+        }
+
+        function generateMatrixTable(tableId, size, names) {
+            const table = document.getElementById(tableId);
+            table.innerHTML = '';
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = '<th></th>' + names.map(name => `<th>${name}</th>`).join('');
+            table.appendChild(headerRow);
+            for (let i = 0; i < size; i++) {
+                const row = document.createElement('tr');
+                const rowHeader = document.createElement('th');
+                rowHeader.textContent = names[i];
+                row.appendChild(rowHeader);
+                for (let j = 0; j < size; j++) {
+                    const cell = document.createElement('td');
+                    if (i === j) {
+                        cell.textContent = '1 (Diagonal)';
+                    } else if (i < j) {
+                        const input = document.createElement('input');
+                        input.type = 'number';
+                        input.step = '0.01';
+                        input.name = `cell_${i}_${j}`;
+                        input.required = true;
+                        input.min = '0.01';
+                        cell.appendChild(input);
+                    } else {
+                        cell.textContent = '1/x (Reciprocal)';
+                    }
+                    row.appendChild(cell);
+                }
+                table.appendChild(row);
+            }
+        }
+
+        function generateAlternativeValueInputs(numAlternatives, numCriteria, alternativeNames, criteriaNames) {
+            const container = document.getElementById('alternative_value_inputs');
+            container.innerHTML = '';
+            for (let i = 0; i < numAlternatives; i++) {
+                const altDiv = document.createElement('div');
+                altDiv.innerHTML = `<h3>${alternativeNames[i]}</h3>`;
+                for (let j = 0; j < numCriteria; j++) {
+                    const label = document.createElement('label');
+                    label.textContent = `Nilai untuk ${criteriaNames[j]}:`;
+                    const input = document.createElement('input');
+                    input.type = 'number';
+                    input.step = '0.01';
+                    input.name = `value_${i}_${j}`;
+                    input.required = true;
+                    input.min = '0.01';
+                    altDiv.appendChild(label);
+                    altDiv.appendChild(input);
+                    altDiv.appendChild(document.createElement('br'));
+                }
+                container.appendChild(altDiv);
+            }
+        }
+
+        function displaySummary(data) {
+            if (data.status === 'error') {
+                alert(data.message);
+                showStep(data.step || 'program_alternatives');
+                return;
+            }
+            document.getElementById('summary_case_name').textContent = data.case_name;
+            const pairwiseTable = document.getElementById('summary_pairwise');
+            pairwiseTable.innerHTML = '<tr><th></th>' + data.criteria_names.map(name => `<th>${name}</th>`).join('') + '</tr>';
+            data.pairwise.forEach((row, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<th>${data.criteria_names[i]}</th>` + row.map(val => `<td>${val.toFixed(2)}</td>`).join('');
+                pairwiseTable.appendChild(tr);
+            });
+            const eigenTable = document.getElementById('summary_eigenvector');
+            eigenTable.innerHTML = '<tr><th></th>' + data.criteria_names.map(name => `<th>${name}</th>`).join('') + '</tr><tr><th>Bobot</th>' + data.eigenvector.map(val => `<td>${val.toFixed(4)}</td>`).join('') + '</tr>';
+            const wsvTable = document.getElementById('summary_wsv');
+            wsvTable.innerHTML = '<tr><th></th>' + data.criteria_names.map(name => `<th>${name}</th>`).join('') + '</tr><tr><th>WSV</th>' + data.wsv.map(val => `<td>${val.toFixed(4)}</td>`).join('') + '</tr>';
+            const consVecTable = document.getElementById('summary_consistency_vector');
+            consVecTable.innerHTML = '<tr><th></th>' + data.criteria_names.map(name => `<th>${name}</th>`).join('') + '</tr><tr><th>Cons. Vector</th>' + data.consistency_vector.map(val => `<td>${val.toFixed(4)}</td>`).join('') + '</tr>';
+            document.getElementById('lambda_max').textContent = data.lambda_max.toFixed(4);
+            document.getElementById('ci').textContent = data.ci.toFixed(4);
+            document.getElementById('cr').textContent = data.cr.toFixed(4);
+
+            const altValuesTable = document.getElementById('summary_alternative_values');
+            altValuesTable.innerHTML = '<tr><th>Alternatif</th>' + data.criteria_names.map(name => `<th>${name}</th>`).join('') + '</tr>';
+            data.alternative_values.forEach((row, i) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<th>${data.alternative_names[i]}</th>` + row.map(val => `<td>${val.toFixed(2)}</td>`).join('');
+                altValuesTable.appendChild(tr);
+            });
+
+            // Menampilkan ranking untuk setiap metode
+            const methods = ['saw', 'wp', 'ahp', 'ahp_saw', 'ahp_wp'];
+            methods.forEach(method => {
+                const rankingTable = document.getElementById(`ranking_table_${method}`);
+                rankingTable.innerHTML = '<tr><th>Peringkat</th><th>Alternatif</th><th>Skor Akhir</th></tr>';
+                data.methods[method].ranked_indices.forEach((index, rank) => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${rank + 1}</td>
+                        <td>${data.alternative_names[index]}</td>
+                        <td>${data.methods[method].ranked_scores[rank].toFixed(4)}</td>
+                    `;
+                    rankingTable.appendChild(tr);
+                });
+            });
+
+            // Menghitung dan menampilkan ranking akumulasi
+            const cumulativeRanks = data.alternative_names.map((_, i) => ({
+                index: i,
+                name: data.alternative_names[i],
+                sumRank: methods.reduce((sum, method) => sum + data.methods[method].ranked_indices.indexOf(i) + 1, 0)
+            }));
+            cumulativeRanks.sort((a, b) => a.sumRank - b.sumRank); // Urutkan berdasarkan sumRank terkecil
+            const cumulativeTable = document.getElementById('ranking_table_cumulative');
+            cumulativeTable.innerHTML = '<tr><th>Peringkat</th><th>Alternatif</th><th>Jumlah Rank</th></tr>';
+            cumulativeRanks.forEach((item, rank) => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${rank + 1}</td>
+                    <td>${item.name}</td>
+                    <td>${item.sumRank}</td>
+                `;
+                cumulativeTable.appendChild(tr);
+            });
+
+            // Menampilkan rekomendasi
+            const topAlternative = cumulativeRanks[0]; // Alternatif dengan peringkat 1
+            const topIndex = topAlternative.index;
+            const criteriaValues = data.alternative_values[topIndex].map((val, i) => `${data.criteria_names[i]}: ${val.toFixed(2)}`).join(', ');
+            document.getElementById('recommendation').textContent = `Kami sarankan berkunjung ke destinasi ${topAlternative.name} dengan keuntungan ${criteriaValues}.`;
+
+            // Membuat radar chart seperti di gambar (kriteria sebagai datasets, alternatif sebagai labels)
+            const colors = [
+                { bg: 'rgba(0, 0, 255, 0.2)', border: 'blue' },      // Maths - blue
+                { bg: 'rgba(255, 165, 0, 0.2)', border: 'orange' },  // Physics - orange
+                { bg: 'rgba(128, 128, 128, 0.2)', border: 'gray' },  // Chemistry - gray
+                { bg: 'rgba(255, 255, 0, 0.2)', border: 'yellow' },  // English - yellow
+                { bg: 'rgba(128, 0, 128, 0.2)', border: 'purple' }   // Art - purple
+            ];
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: data.alternative_names,
+                    datasets: data.criteria_names.map((name, j) => ({
+                        label: name,
+                        data: data.alternative_values.map(row => row[j]),
+                        fill: true,
+                        backgroundColor: colors[j % colors.length].bg,
+                        borderColor: colors[j % colors.length].border,
+                        pointBackgroundColor: colors[j % colors.length].border,
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: colors[j % colors.length].border,
+                        borderWidth: 2
+                    }))
+                },
+                options: {
+                    scales: {
+                        r: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'right'
+                        },
+                        title: {
+                            display: true,
+                            text: 'Students\' Performance'
+                        }
+                    }
+                }
+            });
+        }
+
+        document.getElementById('num_alternatives').addEventListener('input', (e) => {
+            const num = parseInt(e.target.value);
+            generateAlternativeInputs(num);
+        });
+
+        document.getElementById('matrix_size').addEventListener('input', (e) => {
+            const size = parseInt(e.target.value);
+            generateCriteriaInputs(size);
+        });
+
+        document.querySelectorAll('form').forEach(form => {
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const formData = new FormData(form);
+                try {
+                    const response = await fetch('/', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    if (!response.ok) {
+                        throw new Error(`Server error: ${response.status} - ${response.statusText}`);
+                    }
+                    const result = await response.json();
+                    if (result.status === 'success') {
+                        if (result.step === 'program_alternatives') {
+                            showStep('program_alternatives');
+                        } else if (result.step === 'program_second') {
+                            alternativeNames = result.alternative_names || [];
+                            showStep('program_second');
+                        } else if (result.step === 'input_criteria') {
+                            criteriaNames = result.criteria_names || [];
+                            document.getElementById('hidden_matrix_size').value = result.size;
+                            generateCriteriaInputs(result.size);
+                            showStep('input_criteria');
+                        } else if (result.step === 'input_pairwise') {
+                            criteriaNames = result.criteria_names || [];
+                            generateMatrixTable('pairwise_table', result.size, criteriaNames);
+                            showStep('input_pairwise');
+                        } else if (result.step === 'input_alternative_values') {
+                            generateAlternativeValueInputs(result.num_alternatives, result.criteria_names.length, result.alternative_names, result.criteria_names);
+                            showStep('input_alternative_values');
+                        } else if (result.step === 'summary') {
+                            displaySummary(result);
+                            showStep('summary');
+                        }
+                    } else {
+                        alert(result.message);
+                        showStep(result.step || 'program_alternatives');
+                    }
+                } catch (error) {
+                    console.error('Error:', error);
+                    alert(`Terjadi kesalahan: ${error.message}. Silakan coba lagi atau periksa console untuk detail lebih lanjut.`);
+                }
+            });
+        });
+    </script>
+</body>
+</html>
